@@ -156,7 +156,7 @@
                 <div class="p-4">
                     <h3 class="font-semibold">{{ $d->title }}</h3>
                     @if($d->description)<p class="text-sm text-slate-600 mt-1">{{ $d->description }}</p>@endif
-                    <a href="{{ $d->youtube_url }}" target="_blank" rel="noopener" class="inline-block mt-2 text-sm text-red-600 hover:underline">Watch on YouTube</a>
+                    <a href="{{ $d->youtube_url }}" target="_blank" rel="noopener" class="inline-block mt-2 text-sm text-red-600 hover:underline"></a>
                 </div>
             </article>
             @endforeach
