@@ -1,18 +1,20 @@
+
 <?php
+
 namespace App\Http\Middleware;
+
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 class SecurityHeaders
 {
     public function handle(Request $request, Closure $next): Response
     {
-        // Force HTTPS in Production
+        // HTTPS Enforcement - Production Only
         if (
             app()->environment('production') &&
             config('security.force_https', false) &&
@@ -31,13 +33,13 @@ class SecurityHeaders
 
         View::share('cspNonce', $nonce);
 
-        // Laravel Vite CSP Nonce
+        // Laravel Vite Nonce Support
         Vite::useCspNonce($nonce);
 
         // Process Request
         $response = $next($request);
 
-        // Security Headers
+        // Standard Security Headers
         $response->headers->set(
             'X-Content-Type-Options',
             'nosniff'
@@ -74,18 +76,20 @@ class SecurityHeaders
             $this->contentSecurityPolicy($nonce)
         );
 
-        // Remove PHP Information Header
+        // Remove Server Information
         $response->headers->remove('X-Powered-By');
 
-        // Protect Sensitive Pages
-        if ($request->is('admin', 'admin/*', 'login', 'chat')) {
+        // Protect Sensitive Pages from Search Engines
+        if (
+            $request->is('admin', 'admin/*', 'login', 'chat')
+        ) {
             $response->headers->set(
                 'X-Robots-Tag',
                 'noindex, nofollow'
             );
         }
 
-        // Prevent Chat Response Caching
+        // Prevent Sensitive Chat Data from Being Cached
         if ($request->is('chat', 'chat/*')) {
             $response->headers->set(
                 'Cache-Control',
@@ -95,19 +99,12 @@ class SecurityHeaders
 
         // Security Rate Limit Logging
         if ($response->getStatusCode() === 429) {
-            Log::channel('security')->notice(
-                'security.rate_limited',
-                [
-                    'event' => 'security.rate_limited',
-                    'source_ip' => $request->ip(),
-                    'method' => $request->method(),
-                    'route' => Str::limit(
-                        (string) $request->route()?->getName(),
-                        100,
-                        ''
-                    ),
-                ]
-            );
+            Log::notice('security.rate_limited', [
+                'event' => 'security.rate_limited',
+                'source_ip' => $request->ip(),
+                'method' => $request->method(),
+                'route' => $request->route()?->getName(),
+            ]);
         }
 
         // HSTS - Production HTTPS Only
@@ -132,17 +129,61 @@ class SecurityHeaders
 
     private function contentSecurityPolicy(string $nonce): string
     {
+        $connectSources = config(
+            'security.csp_connect_src',
+            ["'self'"]
+        );
+
+        $scriptSources = config(
+            'security.csp_script_src',
+            [
+                "'self'",
+                'https://cdn.jsdelivr.net',
+            ]
+        );
+
+        $styleSources = config(
+            'security.csp_style_src',
+            [
+                "'self'",
+                "'unsafe-inline'",
+                'https://cdn.jsdelivr.net',
+                'https://fonts.googleapis.com',
+            ]
+        );
+
+        $fontSources = config(
+            'security.csp_font_src',
+            [
+                "'self'",
+                'data:',
+                'https://fonts.gstatic.com',
+                'https://cdn.jsdelivr.net',
+            ]
+        );
+
+        $imageSources = config(
+            'security.csp_img_src',
+            [
+                "'self'",
+                'data:',
+                'blob:',
+                'https:',
+            ]
+        );
+
         return implode('; ', [
             "default-src 'self'",
             "base-uri 'self'",
             "form-action 'self'",
             "frame-ancestors 'self'",
             "object-src 'none'",
-            "script-src 'self' 'nonce-{$nonce}' https://cdn.jsdelivr.net",
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
-            "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
-            "img-src 'self' data: blob: https:",
-            "connect-src 'self'",
+            "script-src 'self' 'nonce-{$nonce}' "
+                . implode(' ', $scriptSources),
+            "style-src " . implode(' ', $styleSources),
+            "font-src " . implode(' ', $fontSources),
+            "img-src " . implode(' ', $imageSources),
+            "connect-src " . implode(' ', $connectSources),
             "upgrade-insecure-requests",
         ]);
     }
