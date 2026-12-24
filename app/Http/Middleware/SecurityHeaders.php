@@ -4,6 +4,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -11,9 +12,10 @@ class SecurityHeaders
 {
     public function handle(Request $request, Closure $next): Response
     {
-        // Force HTTPS in production
+        // Force HTTPS in Production
         if (
-            config('security.force_https') &&
+            app()->environment('production') &&
+            config('security.force_https', false) &&
             ! $request->isSecure()
         ) {
             return redirect()->secure(
@@ -22,12 +24,15 @@ class SecurityHeaders
             );
         }
 
-        // CSP Nonce
+        // Generate CSP Nonce
         $nonce = base64_encode(random_bytes(18));
 
         $request->attributes->set('csp_nonce', $nonce);
 
         View::share('cspNonce', $nonce);
+
+        // Laravel Vite CSP Nonce
+        Vite::useCspNonce($nonce);
 
         // Process Request
         $response = $next($request);
@@ -69,7 +74,7 @@ class SecurityHeaders
             $this->contentSecurityPolicy($nonce)
         );
 
-        // Remove Server Information
+        // Remove PHP Information Header
         $response->headers->remove('X-Powered-By');
 
         // Protect Sensitive Pages
@@ -80,15 +85,15 @@ class SecurityHeaders
             );
         }
 
-        // Protect Chat
-        if ($request->is('chat')) {
+        // Prevent Chat Response Caching
+        if ($request->is('chat', 'chat/*')) {
             $response->headers->set(
                 'Cache-Control',
                 'private, no-store, max-age=0'
             );
         }
 
-        // Rate Limit Logging
+        // Security Rate Limit Logging
         if ($response->getStatusCode() === 429) {
             Log::channel('security')->notice(
                 'security.rate_limited',
@@ -105,17 +110,15 @@ class SecurityHeaders
             );
         }
 
-        // HSTS - HTTPS Only
+        // HSTS - Production HTTPS Only
         if (
+            app()->environment('production') &&
             $request->isSecure() &&
-            config('security.hsts_enabled')
+            config('security.hsts_enabled', false)
         ) {
             $maxAge = max(
                 0,
-                (int) config(
-                    'security.hsts_max_age',
-                    31536000
-                )
+                (int) config('security.hsts_max_age', 31536000)
             );
 
             $response->headers->set(
@@ -127,16 +130,15 @@ class SecurityHeaders
         return $response;
     }
 
-    private function contentSecurityPolicy(
-        string $nonce
-    ): string {
+    private function contentSecurityPolicy(string $nonce): string
+    {
         return implode('; ', [
             "default-src 'self'",
             "base-uri 'self'",
             "form-action 'self'",
             "frame-ancestors 'self'",
             "object-src 'none'",
-            "script-src 'self' https://cdn.jsdelivr.net 'nonce-{$nonce}'",
+            "script-src 'self' 'nonce-{$nonce}' https://cdn.jsdelivr.net",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
             "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
             "img-src 'self' data: blob: https:",
