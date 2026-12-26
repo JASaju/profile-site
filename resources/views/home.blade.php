@@ -41,19 +41,27 @@
     <meta name="twitter:description" content="{{ $seoDesc }}">
     @if($seoImage)<meta name="twitter:image" content="{{ $seoImage }}">@endif
     <script type="application/ld+json">{!! json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
-    <style>
-        html { scroll-behavior: smooth; scroll-padding-top: 4rem; }
-        .swiper-slide img { width: 100%; height: 100%; object-fit: cover; }
-        .swiper-button-next, .swiper-button-prev { color: #fff; }
-        .swiper-pagination-bullet-active { background: #fff; }
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11.1.14/swiper-bundle.min.css">
+    <style nonce="{{ $cspNonce ?? '' }}">
+        :root{--ink:#14213d;--teal:#0f766e;--sun:#f2b134;--bs-body-font-family:'Source Sans 3',sans-serif;--bs-body-bg:#f5f7f8;--bs-body-font-size:1.075rem}
+        h1,h2,h3,.navbar-brand{font-family:Sora,sans-serif;color:var(--ink)}
+        section{scroll-margin-top:4rem;padding:2.5rem 0}
+        .hero{background:var(--ink);color:#dbe3ee;padding:4rem 0}
+        .hero h1{color:#fff;font-size:clamp(2.2rem,6vw,3.8rem)}
+        .portrait{width:min(260px,70vw);aspect-ratio:1;object-fit:cover;border-radius:50% 50% 12px 50%;border:6px solid var(--sun)}
+        a{color:var(--teal)}
+        .btn-sun{background:var(--sun);color:var(--ink);font-weight:600}
+        .pill{background:#fff;border:1px solid #cdd8d7;border-radius:99px;padding:.5rem 1.1rem;text-decoration:none}
+        .pill:hover{background:var(--teal);color:#fff}
+        .line{border-left:3px solid var(--teal);padding-left:1.25rem}
+        .swiper{height:clamp(220px,40vw,400px);border-radius:12px}
+        .swiper img,.thumb{width:100%;height:100%;object-fit:cover}
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
-
-{{-- Top bar --}}
+<body>
 @php
     $navLinks = [];
     $navLinks['#documents'] = 'Documents';
@@ -62,175 +70,72 @@
     if ($gallery->count())       $navLinks['#gallery'] = 'Gallery';
     $navLinks['#contact'] = 'Contact';
 @endphp
-<header class="bg-white/90 backdrop-blur sticky top-0 z-30 border-b">
-    <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
-        <a href="#top" class="font-semibold truncate">{{ $profile->name ?? 'My Profile' }}</a>
-        <nav class="hidden sm:flex gap-5 text-sm text-slate-600">
-            @foreach($navLinks as $href => $label)<a href="{{ $href }}" class="hover:text-slate-900">{{ $label }}</a>@endforeach
-            @auth<a href="{{ route('admin.xdr') }}" class="hover:text-slate-900">Request activity</a>@endauth
-            <a href="{{ auth()->check() ? route('admin.dashboard') : route('login') }}" class="text-slate-400 hover:text-slate-900">{{ auth()->check() ? 'Admin' : 'Login' }}</a>
-        </nav>
-        <button id="menuBtn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobileMenu"
-                class="sm:hidden p-2 -mr-2 rounded-lg hover:bg-slate-100">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-        </button>
-    </div>
-    <nav id="mobileMenu" class="hidden sm:hidden border-t bg-white px-4 py-2 text-sm">
-        @foreach($navLinks as $href => $label)<a href="{{ $href }}" class="block py-2.5 text-slate-700">{{ $label }}</a>@endforeach
-        @auth<a href="{{ route('admin.xdr') }}" class="block py-2.5 text-slate-700">Request activity</a>@endauth
-        <a href="{{ auth()->check() ? route('admin.dashboard') : route('login') }}" class="block py-2.5 text-slate-400">{{ auth()->check() ? 'Admin' : 'Login' }}</a>
-    </nav>
-</header>
-
+<nav class="navbar navbar-expand-lg bg-white sticky-top border-bottom"><div class="container">
+    <a class="navbar-brand" href="#top">{{ $profile->name ?? 'My Profile' }}</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-label="Menu"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="menu"><div class="navbar-nav ms-auto">
+        @foreach($navLinks as $href => $label)<a class="nav-link" href="{{ $href }}">{{ $label }}</a>@endforeach
+        @auth<a class="nav-link" href="{{ route('admin.xdr') }}">Request activity</a>@endauth
+        <a class="nav-link" href="{{ auth()->check() ? route('admin.dashboard') : route('login') }}">{{ auth()->check() ? 'Admin' : 'Login' }}</a>
+    </div></div>
+</div></nav>
 <main id="top">
-
-    {{-- Small slider --}}
-    @if($slides->count())
-    <section class="max-w-5xl mx-auto px-4 pt-6">
-        <div class="swiper heroSwiper rounded-2xl overflow-hidden shadow h-52 sm:h-64 md:h-72 bg-slate-200">
-            <div class="swiper-wrapper">
-                @foreach($slides as $slide)
-                <div class="swiper-slide relative">
-                    <img src="{{ $slide->url }}" alt="{{ $slide->title ?? 'Slide' }}">
-                    @if($slide->title || $slide->caption)
-                    <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 text-white">
-                        @if($slide->title)<div class="font-semibold">{{ $slide->title }}</div>@endif
-                        @if($slide->caption)<div class="text-sm text-white/80">{{ $slide->caption }}</div>@endif
-                    </div>
-                    @endif
-                </div>
-                @endforeach
-            </div>
-            <div class="swiper-pagination"></div>
-            <div class="swiper-button-prev"></div>
-            <div class="swiper-button-next"></div>
-        </div>
-    </section>
-    @endif
-
-    {{-- Profile --}}
-    <section class="max-w-5xl mx-auto px-4 py-10">
-        <div class="bg-white rounded-2xl shadow-sm border p-6 sm:p-8 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
-            @if($profile?->photo_url)
-                <img src="{{ $profile->photo_url }}" alt="{{ $profile->name }}" class="w-36 h-36 rounded-full object-cover ring-4 ring-slate-100 shrink-0">
-            @endif
-            <div class="text-center sm:text-left">
-                <h1 class="text-3xl font-bold">{{ $profile->name ?? 'Your Name' }}</h1>
-                @if($profile?->headline)<p class="text-slate-500 mt-1">{{ $profile->headline }}</p>@endif
-                @if($profile?->bio)<p class="mt-4 leading-relaxed whitespace-pre-line">{{ $profile->bio }}</p>@endif
-
-                <div class="mt-5 flex flex-wrap gap-2 justify-center sm:justify-start">
-                    @if($profile?->youtube_channel_url)
-                        <a href="{{ $profile->youtube_channel_url }}" target="_blank" rel="noopener"
-                           class="px-4 py-2 rounded-full bg-red-600 text-white text-sm font-medium hover:bg-red-700">&#9654; YouTube Channel</a>
-                    @endif
-                </div>
-            </div>
-        </div>
-    </section>
-
-{{-- Documents --}}
-   
-    <section id="documents" class="max-w-5xl mx-auto px-4 pb-10">
-        <h2 class="text-2xl font-bold mb-4">Social Media & Documents Links</h2>
-        <div class="grid md:grid-cols-2 gap-6">
-            @foreach($socials as $s)
-                <a href="{{ $s->url }}" target="_blank" rel="noopener"class="px-4 py-2 rounded-full border text-sm hover:bg-slate-100">{{ $s->platform }}</a>
-            @endforeach
-        </div>
-    </section>
-    
-    {{-- Documentaries --}}
-    @if($documentaries->count())
-    <section id="documentaries" class="max-w-5xl mx-auto px-4 pb-10">
-        <h2 class="text-2xl font-bold mb-4">Documentaries</h2>
-        <div class="grid md:grid-cols-2 gap-6">
-            @foreach($documentaries as $d)
-            <article class="bg-white rounded-2xl border shadow-sm overflow-hidden">
-                @if($d->embed_url)
-                    <div class="aspect-video">
-                        <iframe class="w-full h-full" src="{{ $d->embed_url }}" title="{{ $d->title }}" loading="lazy"
-                                allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe>
-                    </div>
-                @endif
-                <div class="p-4">
-                    <h3 class="font-semibold">{{ $d->title }}</h3>
-                    @if($d->description)<p class="text-sm text-slate-600 mt-1">{{ $d->description }}</p>@endif
-                    <a href="{{ $d->youtube_url }}" target="_blank" rel="noopener" class="inline-block mt-2 text-sm text-red-600 hover:underline"></a>
-                </div>
-            </article>
-            @endforeach
-        </div>
-    </section>
-    @endif
-
-    {{-- Education --}}
-    @if($education->count())
-    <section id="education" class="max-w-5xl mx-auto px-4 pb-10">
-        <h2 class="text-2xl font-bold mb-4">Education</h2>
-        <ol class="relative border-l-2 border-slate-200 ml-2 space-y-6">
-            @foreach($education as $e)
-            <li class="pl-6 relative">
-                <span class="absolute -left-[9px] top-1.5 w-4 h-4 rounded-full bg-slate-800 ring-4 ring-slate-50"></span>
-                <div class="text-sm text-slate-500">{{ $e->start_year }}@if($e->start_year && $e->end_year) – @endif{{ $e->end_year }}</div>
-                <div class="font-semibold">{{ $e->institution }}</div>
-                @if($e->degree || $e->field)<div class="text-slate-700">{{ $e->degree }}@if($e->degree && $e->field), @endif{{ $e->field }}</div>@endif
-                @if($e->description)<p class="text-sm text-slate-600 mt-1">{{ $e->description }}</p>@endif
-            </li>
-            @endforeach
-        </ol>
-    </section>
-    @endif
-
-    {{-- Gallery --}}
-    @if($gallery->count())
-    <section id="gallery" class="max-w-5xl mx-auto px-4 pb-10">
-        <h2 class="text-2xl font-bold mb-4">Gallery</h2>
-        <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
-            @foreach($gallery as $g)
-            <a href="{{ $g->url }}" target="_blank" class="group block overflow-hidden rounded-xl bg-slate-200 aspect-square">
-                <img src="{{ $g->url }}" alt="{{ $g->title ?? 'Photo' }}" loading="lazy"
-                     class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
-            </a>
-            @endforeach
-        </div>
-    </section>
-    @endif
-
-    {{-- Contact --}}
-    <section id="contact" class="max-w-5xl mx-auto px-4 pb-14">
-        <div class="bg-white rounded-2xl border shadow-sm p-6">
-            <h2 class="text-2xl font-bold mb-3">Contact</h2>
-            <ul class="space-y-1 text-slate-700">
-                @if($profile?->email)<li>Email: <a class="text-blue-600 hover:underline" href="mailto:{{ $profile->email }}">{{ $profile->email }}</a></li>@endif
-                @if($profile?->phone)<li>Phone: {{ $profile->phone }}</li>@endif
-                @if($profile?->location)<li>Location: {{ $profile->location }}</li>@endif
-            </ul>
-        </div>
-    </section>
-</main>
-
-<footer class="border-t bg-white py-6 text-center text-sm text-slate-500">
-    &copy; {{ date('Y') }} {{ $profile->name ?? '' }}
-</footer>
-
-<script>
-    (function () {
-        var btn = document.getElementById('menuBtn'), menu = document.getElementById('mobileMenu');
-        btn.addEventListener('click', function () {
-            var open = menu.classList.toggle('hidden') === false;
-            btn.setAttribute('aria-expanded', open);
-        });
-        menu.addEventListener('click', function (e) {
-            if (e.target.tagName === 'A') { menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); }
-        });
-    })();
-    new Swiper('.heroSwiper', {
-        loop: document.querySelectorAll('.heroSwiper .swiper-slide').length > 1,
-        autoplay: { delay: 4000, disableOnInteraction: false },
-        pagination: { el: '.swiper-pagination', clickable: true },
-        navigation: { nextEl: '.swiper-button-next', prevEl: '.swiper-button-prev' },
-    });
+<header class="hero"><div class="container d-flex flex-column-reverse flex-md-row align-items-center justify-content-between gap-5">
+    <div class="col-md-7">
+        <h1>{{ $profile->name ?? 'Your Name' }}</h1>
+        @if($profile?->headline)<p class="fs-4">{{ $profile->headline }}</p>@endif
+        @if($profile?->bio)<p style="white-space:pre-line">{{ $profile->bio }}</p>@endif
+        <a class="btn btn-sun me-2" href="#contact">Contact me</a>
+        @if($profile?->youtube_channel_url)<a class="btn btn-outline-light" href="{{ $profile->youtube_channel_url }}" target="_blank" rel="noopener">YouTube channel</a>@endif
+    </div>
+    @if($profile?->photo_url)<img class="portrait" src="{{ $profile->photo_url }}" alt="{{ $profile->name }}">@endif
+</div></header>
+<div class="container">
+@if($slides->count())
+<section><div class="swiper"><div class="swiper-wrapper">
+    @foreach($slides as $slide)<figure class="swiper-slide position-relative m-0"><img src="{{ $slide->url }}" alt="{{ $slide->title ?? 'Slide' }}">
+        @if($slide->title || $slide->caption)<figcaption class="position-absolute bottom-0 start-0 end-0 p-3 text-white bg-dark bg-opacity-75"><strong>{{ $slide->title }}</strong> <div>{{ $slide->caption }}</div></figcaption>@endif
+    </figure>@endforeach
+</div><div class="swiper-pagination"></div></div></section>
+@endif
+<section id="documents"><h2 class="h3 mb-3">Social media and documents</h2><div class="d-flex flex-wrap gap-2">
+    @foreach($socials as $s)<a class="pill" href="{{ $s->url }}" target="_blank" rel="noopener">{{ $s->platform }}</a>@endforeach
+</div></section>
+@if($documentaries->count())
+<section id="documentaries"><h2 class="h3 mb-3">Documentaries</h2><div class="row g-4">
+    @foreach($documentaries as $d)<article class="col-md-6">
+        @if($d->embed_url)<div class="ratio ratio-16x9 mb-2"><iframe src="{{ $d->embed_url }}" title="{{ $d->title }}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>@endif
+        <h3 class="h5">{{ $d->title }}</h3><p class="mb-1">{{ $d->description }}</p>
+        <a href="{{ $d->youtube_url }}" target="_blank" rel="noopener">Watch on YouTube</a>
+    </article>@endforeach
+</div></section>
+@endif
+@if($education->count())
+<section id="education"><h2 class="h3 mb-3">Education</h2>
+    @foreach($education as $e)<div class="line mb-4">
+        <div class="text-secondary">{{ $e->start_year }}@if($e->start_year && $e->end_year) – @endif{{ $e->end_year }}</div>
+        <h3 class="h5 mb-1">{{ $e->institution }}</h3>
+        <div>{{ collect([$e->degree, $e->field])->filter()->implode(', ') }}</div>
+        <p class="mb-0">{{ $e->description }}</p>
+    </div>@endforeach
+</section>
+@endif
+@if($gallery->count())
+<section id="gallery"><h2 class="h3 mb-3">Gallery</h2><div class="row row-cols-2 row-cols-md-3 g-3">
+    @foreach($gallery as $g)<a class="col ratio ratio-1x1" href="{{ $g->url }}" target="_blank"><img class="thumb rounded p-1" src="{{ $g->url }}" alt="{{ $g->title ?? 'Photo' }}" loading="lazy"></a>@endforeach
+</div></section>
+@endif
+<section id="contact"><h2 class="h3 mb-3">Contact</h2>
+    @if($profile?->email)<p>Email: <a href="mailto:{{ $profile->email }}">{{ $profile->email }}</a></p>@endif
+    @if($profile?->phone)<p>Phone: {{ $profile->phone }}</p>@endif
+    @if($profile?->location)<p>Location: {{ $profile->location }}</p>@endif
+</section>
+</div></main>
+<footer class="border-top bg-white py-4 text-center">&copy; {{ date('Y') }} {{ $profile->name ?? '' }}</footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/swiper@11.1.14/swiper-bundle.min.js"></script>
+<script nonce="{{ $cspNonce ?? '' }}">
+    if (document.querySelector('.swiper')) new Swiper('.swiper', { rewind: true, autoplay: { delay: 4000 }, pagination: { el: '.swiper-pagination', clickable: true } });
 </script>
 </body>
 </html>
