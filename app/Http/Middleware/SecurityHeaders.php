@@ -175,6 +175,7 @@ class SecurityHeaders
             "form-action 'self'",
             "frame-ancestors 'self'",
             "object-src 'none'",
+            "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
             "script-src 'self' 'nonce-{$nonce}' "
                 . implode(' ', $scriptSources),
             "style-src " . implode(' ', $styleSources),
